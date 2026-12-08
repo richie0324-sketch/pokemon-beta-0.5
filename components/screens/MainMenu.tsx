@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, Trophy, Download, Upload, Copy, Check, X, AlertTriangle, FileJson, Save, Trash2, Clock, PlayCircle, Wrench, Beaker, Layout, Terminal } from 'lucide-react';
+import { ArrowRight, Trophy, Download, Upload, Copy, Check, X, AlertTriangle, FileJson, Save, Trash2, Clock, PlayCircle, Wrench, Beaker, Layout, Terminal, BarChart3 } from 'lucide-react';
+import { usePracticeUiStore } from '../../store/usePracticeUiStore';
 import { logic } from '../../hooks/useGameLogic';
 import { StorageService } from '../../services/storageService';
 import { useGameStore } from '../../store/useGameStore';
@@ -304,6 +305,12 @@ export const MainMenu: React.FC = () => {
                             </span>
                         </button>
                     )}
+
+                    <button onClick={() => { audioService.playSfx('click'); usePracticeUiStore.getState().open(); }} className="group relative py-3 bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white font-bold rounded-xl shadow-lg border-b-4 border-purple-800 active:border-b-0 active:translate-y-1 transition-all overflow-hidden">
+                        <span className="relative z-10 flex items-center justify-center gap-2 text-xs font-pixel">
+                          <BarChart3 size={14} /> MATHS PRACTICE
+                        </span>
+                    </button>
 
                     {hasAnySave && (
                         <div className="grid grid-cols-2 gap-3">

@@ -16,8 +16,18 @@ export interface PeerOpponent {
     badges: string[];
 }
 
+// How the last link battle ended, shown on the link menu
+export interface MpResult {
+    outcome: 'WIN' | 'LOSE' | 'WIN_FORFEIT' | 'LOSE_FORFEIT' | 'DISCONNECTED';
+    opponentName: string;
+    answered: number;
+    correct: number;
+}
+
 interface BattleStoreState {
     enemyPokemon: Pokemon | null;
+    mpResult: MpResult | null;
+    setMpResult: (result: MpResult | null) => void;
     streak: number;
     targetStreak: number;
     turnCount: number;
@@ -123,6 +133,8 @@ export const useBattleStore = create<BattleStoreState>((set, get) => ({
     ...initialBattleState,
     streak: 0,
     targetStreak: 5,
+    mpResult: null,
+    setMpResult: (result) => set({ mpResult: result }),
 
     setEnemyPokemon: (pokemon) => set({ enemyPokemon: pokemon }),
     

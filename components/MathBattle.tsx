@@ -83,18 +83,27 @@ const MathBattle: React.FC = () => {
       },
       onCorrect: handleCorrect,
       onIncorrect: handleIncorrect,
-      overrideDifficulty: isMultiplayer ? sharedDifficulty : undefined
+      overrideDifficulty: isMultiplayer ? sharedDifficulty : undefined,
+      canAnswer: !isMultiplayer || isMyTurn
   });
 
   // --- MULTIPLAYER WAITING SCREEN ---
   if (isMultiplayer && !isMyTurn) {
       return (
-        <div className="w-full mt-4 retro-border bg-slate-800 text-white p-8 min-h-[200px] flex flex-col items-center justify-center gap-4 animate-pulse">
+        <div className="w-full mt-4 retro-border bg-slate-800 text-white p-8 min-h-[200px] flex flex-col items-center justify-center gap-4">
             <Lock size={48} className="text-slate-500" />
             <h2 className="text-2xl font-pixel text-slate-400">OPPONENT'S TURN</h2>
             <div className="flex items-center gap-2 text-sm text-slate-500">
                 <Loader2 className="animate-spin" size={16} /> Waiting for move...
             </div>
+            {/* Use the wait: show what went wrong on the question just missed */}
+            {feedback === 'incorrect' && question && (
+                <div className="w-full max-w-xl mt-2 p-3 bg-slate-900/70 border-l-4 border-red-500 rounded-r text-sm text-left animate-none">
+                    <p className="text-slate-300 mb-1"><MathText text={question.question} /></p>
+                    <p className="text-slate-200 mb-1">Correct answer: <span className="font-bold text-white"><MathText text={question.options[question.correctIndex]} /></span></p>
+                    <p className="text-slate-400 italic"><MathText text={question.explanation} /></p>
+                </div>
+            )}
         </div>
       );
   }

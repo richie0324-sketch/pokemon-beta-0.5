@@ -52,7 +52,10 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = "", large 
         }
 
         // C. Variables: "x" or "y" (isolated) -> Italic serif
-        if (/^[xy]$/.test(token)) {
+        // A letter that ends a word ("by", "multiply") is not a variable
+        const prev = index > 0 ? tokens[index - 1] : '';
+        const endsWord = /[A-Za-z]$/.test(prev);
+        if (/^[xy]$/.test(token) && !endsWord) {
             return <i key={index} className="font-serif font-bold mx-0.5">{token}</i>;
         }
 

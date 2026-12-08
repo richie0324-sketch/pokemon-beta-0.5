@@ -14,6 +14,7 @@ interface BattleTopBarProps {
 export const BattleTopBar = memo(({ className }: BattleTopBarProps) => {
     const { setGameState, setBackpackTab } = useGameStore.getState();
     const isTrainerBattle = useBattleStore(state => state.isTrainerBattle);
+    const isMultiplayer = useBattleStore(state => state.isMultiplayer);
 
     const onPause = () => setGameState(GameState.PAUSED);
     const onOpenBag = () => {
@@ -45,16 +46,19 @@ export const BattleTopBar = memo(({ className }: BattleTopBarProps) => {
             <button onClick={() => { audioService.playSfx('click'); onPause(); }} className="w-9 h-9 md:w-12 md:h-12 bg-white/20 hover:bg-white/40 backdrop-blur rounded-full flex items-center justify-center text-white shadow-lg border-2 border-white/20 transition-all active:scale-95">
                 <Pause size={18} className="md:w-6 md:h-6" fill="currentColor" />
             </button>
+            {/* Bag, party and PC change the single-player save, so they are hidden in a link battle */}
+            {!isMultiplayer && <>
             <button onClick={onOpenBag} className="w-9 h-9 md:w-12 md:h-12 bg-blue-600/80 hover:bg-blue-500 backdrop-blur rounded-full flex items-center justify-center text-white shadow-lg border-2 border-blue-400/50 transition-all active:scale-95">
                 <Briefcase size={18} className="md:w-6 md:h-6" />
             </button>
             <button onClick={onOpenTeam} className="w-9 h-9 md:w-12 md:h-12 bg-green-600/80 hover:bg-green-500 backdrop-blur rounded-full flex items-center justify-center text-white shadow-lg border-2 border-green-400/50 transition-all active:scale-95 p-1">
                 <LinePokeballIcon size={18} />
             </button>
-            <button onClick={onOpenDex} className="w-9 h-9 md:w-12 md:h-12 bg-red-600/80 hover:bg-red-500 backdrop-blur rounded-full flex items-center justify-center text-white shadow-lg border-2 border-red-400/50 transition-all active:scale-95 p-1 md:p-1.5">
+            </>}
+            {!isMultiplayer && <button onClick={onOpenDex} className="w-9 h-9 md:w-12 md:h-12 bg-red-600/80 hover:bg-red-500 backdrop-blur rounded-full flex items-center justify-center text-white shadow-lg border-2 border-red-400/50 transition-all active:scale-95 p-1 md:p-1.5">
                 <LinePokedexIcon size={18} />
-            </button>
-            <button 
+            </button>}
+            {!isMultiplayer && <button 
                 onClick={onOpenPC} 
                 disabled={isTrainerBattle}
                 className={`w-9 h-9 md:w-12 md:h-12 backdrop-blur rounded-full flex items-center justify-center text-white shadow-lg border-2 transition-all active:scale-95
@@ -64,7 +68,7 @@ export const BattleTopBar = memo(({ className }: BattleTopBarProps) => {
                 `}
             >
                 <Monitor size={18} className="md:w-6 md:h-6" />
-            </button>
+            </button>}
         </div>
     );
 });

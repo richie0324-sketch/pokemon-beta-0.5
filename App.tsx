@@ -41,7 +41,11 @@ import { EventEditor } from './components/screens/EventEditor';
 import { AchievementsScreen } from './components/screens/AchievementsScreen'; 
 import { TrainerCardView } from './components/screens/TrainerCardView'; 
 
-import { Play, Save, LogOut, Volume2, VolumeX, Wifi, Trophy, CreditCard, Wrench } from 'lucide-react';
+import { multiplayer } from './services/gameLogic/multiplayer';
+import { PracticeHub } from './components/practice/PracticeHub';
+import { usePracticeUiStore } from './store/usePracticeUiStore';
+
+import { Play, Save, LogOut, Volume2, VolumeX, Wifi, Trophy, CreditCard, Wrench, BarChart3 } from 'lucide-react';
 
 const GameModals: React.FC = () => {
     const { gameState, isMuted, isDebugOpen, currentEvent, debugModeEnabled } = useGameStore(useShallow(state => ({
@@ -53,6 +57,9 @@ const GameModals: React.FC = () => {
     })));
     
     const { saveGame, toggleMute, resolveEvent } = logic;
+    // A link battle borrows the battle screen: saving, opening link play again and
+    // quitting to the title do not apply while it runs
+    const isMultiplayer = useBattleStore(state => state.isMultiplayer);
     
     const { setGameState, setIsDebugOpen } = useGameStore.getState();
 
@@ -81,10 +88,14 @@ const GameModals: React.FC = () => {
                 <div className="bg-slate-800 p-8 rounded-xl border-4 border-slate-600 shadow-2xl w-full max-w-sm text-center space-y-3 relative">
                     <h2 className="text-3xl font-pixel text-white mb-6 border-b border-slate-700 pb-4">GAME PAUSED</h2>
                     
-                    <button onClick={() => { audioService.playSfx('click'); setGameState(GameState.BATTLE_COMBAT); }} className="w-full py-4 bg-blue-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 transition-transform active:scale-95"><Play size={20} fill="currentColor" /> RESUME</button>
+                    <button onClick={() => { audioService.playSfx('click'); setGameState(isMultiplayer ? GameState.MULTIPLAYER_BATTLE : GameState.BATTLE_COMBAT); }} className="w-full py-4 bg-blue-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 transition-transform active:scale-95"><Play size={20} fill="currentColor" /> RESUME</button>
                     
                     <button onClick={handleOpenTrainerCard} className="w-full py-3 bg-slate-700 text-white font-bold rounded-lg flex items-center justify-center gap-2 border border-slate-600 transition-transform active:scale-95">
                         <CreditCard size={20} /> TRAINER CARD
+                    </button>
+
+                    <button onClick={() => { audioService.playSfx('click'); usePracticeUiStore.getState().open(); }} className="w-full py-3 bg-slate-700 text-white font-bold rounded-lg flex items-center justify-center gap-2 border border-slate-600 transition-transform active:scale-95">
+                        <BarChart3 size={20} /> MATHS PRACTICE
                     </button>
 
                     <button onClick={toggleMute} className="w-full py-3 bg-slate-700 text-yellow-400 font-bold rounded-lg flex items-center justify-center gap-2 border border-slate-600 transition-transform active:scale-95">
@@ -98,18 +109,20 @@ const GameModals: React.FC = () => {
                         </button>
                     )}
                     
-                    <button onClick={() => { audioService.playSfx('click'); saveGame(); }} className="w-full py-3 bg-green-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 transition-transform active:scale-95"><Save size={20} /> SAVE GAME</button>
+                    {!isMultiplayer && <button onClick={() => { audioService.playSfx('click'); saveGame(); }} className="w-full py-3 bg-green-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 transition-transform active:scale-95"><Save size={20} /> SAVE GAME</button>}
                     
                     <div className="flex gap-2">
                         <button onClick={handleOpenAchievements} className="flex-1 py-3 bg-yellow-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 border-b-4 border-yellow-800 active:border-b-0 active:translate-y-1 transition-transform active:scale-95 text-sm">
                             <Trophy size={18} /> AWARDS
                         </button>
-                        <button onClick={handleOpenMultiplayer} className="flex-1 py-3 bg-purple-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 border-b-4 border-purple-800 active:border-b-0 active:translate-y-1 transition-transform active:scale-95 text-sm">
+                        {!isMultiplayer && <button onClick={handleOpenMultiplayer} className="flex-1 py-3 bg-purple-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 border-b-4 border-purple-800 active:border-b-0 active:translate-y-1 transition-transform active:scale-95 text-sm">
                             <Wifi size={18} /> P2P LINK
-                        </button>
+                        </button>}
                     </div>
 
-                    <button onClick={() => { audioService.playSfx('click'); setGameState(GameState.MENU_MAIN); }} className="w-full py-3 bg-red-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 mt-2 transition-transform active:scale-95"><LogOut size={20} /> QUIT TITLE</button>
+                    {isMultiplayer
+                        ? <button onClick={() => { audioService.playSfx('click'); multiplayer.forfeit(); }} className="w-full py-3 bg-red-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 mt-2 transition-transform active:scale-95"><LogOut size={20} /> LEAVE BATTLE</button>
+                        : <button onClick={() => { audioService.playSfx('click'); setGameState(GameState.MENU_MAIN); }} className="w-full py-3 bg-red-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 mt-2 transition-transform active:scale-95"><LogOut size={20} /> QUIT TITLE</button>}
                 </div>
             </div>
         )}
@@ -201,6 +214,7 @@ export const App: React.FC = () => {
     <>
         <GameToast />
         <GameModals />
+        <PracticeHub />
 
         <div style={{ display: shouldRenderBattle && !isBattleHidden ? 'block' : 'none' }}>
             <BattleScreen>

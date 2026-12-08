@@ -7,6 +7,26 @@ import { useBattleStore } from '../../store/useBattleStore';
 import { audioService } from '../../services/audioService';
 import { logic } from '../../hooks/useGameLogic';
 import { getRandomLesson } from '../../data/rescueLessons';
+import { usePlayerStore } from '../../store/usePlayerStore';
+import { PracticeStorage } from '../../services/practice/practiceStorage';
+import { getBasicsRescueLesson } from '../../services/practice/rescue';
+import { MathText } from '../MathText';
+
+// The lesson shown on this screen. In basic-skills mode it is built from the skill the
+// student is finding hardest; otherwise it is one of the region's chapter lessons.
+interface ActiveLesson {
+    title: string;
+    content: string;
+    question: string;
+    options: string[];
+    correctIndex: number;
+    explanation?: string;
+}
+
+const pickLesson = (topic: Parameters<typeof getRandomLesson>[0]): ActiveLesson =>
+    PracticeStorage.getSettings().mode === 'basics'
+        ? getBasicsRescueLesson(usePlayerStore.getState().trainerId)
+        : getRandomLesson(topic);
 
 export const RescueCenter: React.FC = () => {
     const selectedTopic = useGameStore(state => state.selectedTopic);
@@ -16,7 +36,7 @@ export const RescueCenter: React.FC = () => {
     })));
     
     // STATE: Active Lesson
-    const [lesson, setLesson] = useState(() => getRandomLesson(selectedTopic));
+    const [lesson, setLesson] = useState<ActiveLesson>(() => pickLesson(selectedTopic));
     
     // STATE: Options (Can be shuffled)
     const [currentOptions, setCurrentOptions] = useState<string[]>(() => 
@@ -38,7 +58,7 @@ export const RescueCenter: React.FC = () => {
 
     // Helper: Reset and load new lesson (Defense #3)
     const loadNewLesson = useCallback(() => {
-        const newLesson = getRandomLesson(selectedTopic);
+        const newLesson = pickLesson(selectedTopic);
         setLesson(newLesson);
         setCurrentOptions([...newLesson.options].sort(() => Math.random() - 0.5));
         setMistakes(0);
@@ -80,12 +100,12 @@ export const RescueCenter: React.FC = () => {
                 // Defense #3: Forced Reset & Streak Penalty
                 setIsLocked(true);
                 setStreak(() => 0); // Reset Streak
-                setSystemMessage("CRITICAL FAILURE. STREAK LOST. RECALIBRATING...");
+                setSystemMessage("Two misses, so the streak resets. Read the tip again, then try a new question.");
                 
                 setTimeout(() => {
                     audioService.playSfx('run');
                     loadNewLesson();
-                }, 2000);
+                }, 3500);
             } else {
                 // Defense #1: Time Penalty
                 setIsLocked(true);
@@ -124,7 +144,7 @@ export const RescueCenter: React.FC = () => {
                 <div className="absolute inset-0 bg-black/80 z-50 flex items-center justify-center animate-in fade-in">
                     <div className="text-center p-6 border-4 border-red-500 bg-slate-900 rounded-xl animate-pulse">
                         <RefreshCw size={48} className="mx-auto text-red-500 mb-4 animate-spin" />
-                        <h2 className="text-2xl font-pixel text-red-500 mb-2">SIMULATION FAILED</h2>
+                        <h2 className="text-2xl font-pixel text-red-500 mb-2">NEW QUESTION COMING</h2>
                         <p className="text-white font-mono">{systemMessage}</p>
                     </div>
                 </div>
@@ -141,13 +161,13 @@ export const RescueCenter: React.FC = () => {
                         <h1 className="text-2xl md:text-3xl font-pixel text-red-100">Rescue Center</h1>
                     </div>
                     <span className="text-xs font-bold text-red-200 bg-red-900/40 px-3 py-1 rounded-full border border-red-500/40 animate-pulse">
-                        CRITICAL CONDITION
+                        TEAM RESTING
                     </span>
                 </div>
 
                 <div className="text-center md:text-left">
                     <p className="text-slate-300 text-sm md:text-base">
-                        System locked. Verify knowledge to initiate healing protocol.
+                        Your team needs a rest. Read the tip, answer one question, and they are back on their feet.
                     </p>
                 </div>
 
@@ -157,7 +177,7 @@ export const RescueCenter: React.FC = () => {
                         <BookOpen size={16} /> Key Concept: {lesson.title}
                     </div>
                     <p className="text-white leading-relaxed text-sm md:text-lg font-medium relative z-10">
-                        {lesson.content}
+                        <MathText text={lesson.content} />
                     </p>
                     {/* Subtle BG Icon */}
                     <GraduationCap className="absolute -bottom-4 -right-4 text-white/5 w-32 h-32 transform -rotate-12 z-0" />
@@ -168,7 +188,7 @@ export const RescueCenter: React.FC = () => {
                     <div className="flex justify-between items-center">
                         <div className="flex items-center gap-2 text-sm font-bold text-slate-400 uppercase">
                             {isVerified ? <CheckCircle className="text-green-500" size={16}/> : <HelpCircle size={16}/>}
-                            Security Check: {lesson.question}
+                            <span>Check: <MathText text={lesson.question} /></span>
                         </div>
                         {mistakes > 0 && !isVerified && (
                             <span className="text-xs font-bold text-red-400 bg-red-900/30 px-2 py-1 rounded">
@@ -183,9 +203,9 @@ export const RescueCenter: React.FC = () => {
                             <div className="absolute inset-0 bg-slate-900/90 z-20 flex flex-col items-center justify-center rounded-xl border-2 border-red-500/50 backdrop-blur-sm">
                                 <Lock size={32} className="text-red-500 mb-2" />
                                 <span className="text-red-400 font-bold font-mono text-lg animate-pulse">
-                                    SYSTEM LOCKED: {lockTimer}s
+                                    TRY AGAIN IN {lockTimer}s
                                 </span>
-                                <span className="text-slate-500 text-xs mt-1">Review the lesson above</span>
+                                <span className="text-slate-500 text-xs mt-1">Read the tip above while you wait</span>
                             </div>
                         )}
 
@@ -204,9 +224,9 @@ export const RescueCenter: React.FC = () => {
                                     key={i}
                                     onClick={() => handleAnswer(opt)}
                                     disabled={isVerified || isLocked}
-                                    className={`py-4 px-4 rounded-lg border-2 text-sm font-bold transition-all active:scale-95 flex items-center justify-center text-center ${btnClass}`}
+                                    className={`py-4 px-4 rounded-lg border-2 text-lg font-bold transition-all active:scale-95 flex items-center justify-center text-center ${btnClass}`}
                                 >
-                                    {opt}
+                                    <MathText text={opt} />
                                 </button>
                             );
                         })}
@@ -214,10 +234,16 @@ export const RescueCenter: React.FC = () => {
                     
                     {mistakes === 1 && !isLocked && !isVerified && (
                         <p className="text-yellow-500 text-xs font-bold text-center flex items-center justify-center gap-1 animate-in fade-in slide-in-from-top-1">
-                            <AlertTriangle size={12} /> Careful! One more mistake will reset the system.
+                            <AlertTriangle size={12} /> Careful: one more miss resets your streak and gives you a new question.
                         </p>
                     )}
                 </div>
+
+                {isVerified && lesson.explanation && (
+                    <p className="text-green-300 text-sm bg-green-900/20 border border-green-700/40 rounded-lg px-4 py-3">
+                        <MathText text={lesson.explanation} />
+                    </p>
+                )}
 
                 {/* Footer Action */}
                 <div className="flex flex-col md:flex-row gap-4 pt-4 border-t border-slate-700/50">
@@ -230,7 +256,7 @@ export const RescueCenter: React.FC = () => {
                                 : 'bg-slate-700 text-slate-500 border-slate-800 cursor-not-allowed opacity-70'}`}
                     >
                         {isVerified ? <HeartPulse size={24} /> : <Lock size={20} />} 
-                        {isVerified ? "RESTORE TEAM" : "READ TO UNLOCK"}
+                        {isVerified ? "RESTORE TEAM" : "ANSWER TO UNLOCK"}
                     </button>
                     
                     <div className="flex items-center justify-center gap-2 text-xs md:text-sm text-slate-400 bg-slate-900/50 border border-slate-700 rounded-xl px-6 py-3">

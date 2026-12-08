@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GameState } from '../../types';
 import { peerService, PeerStatus, PeerMessage } from '../../services/peerService';
 import { multiplayer } from '../../services/gameLogic/multiplayer';
@@ -8,13 +8,13 @@ import { useGameStore } from '../../store/useGameStore';
 import { usePlayerStore } from '../../store/usePlayerStore';
 import { useBattleStore } from '../../store/useBattleStore';
 import { showToast } from '../../store/useToastStore';
-import { ArrowLeft, Copy, Wifi, CheckCircle, Loader2, Sword, Smartphone, ArrowRightLeft } from 'lucide-react';
+import { ArrowLeft, Copy, Wifi, CheckCircle, Loader2, Sword, Smartphone, ArrowRightLeft, Trophy, WifiOff } from 'lucide-react';
 import { TrainerCard } from '../TrainerCard';
 
 export const MultiplayerMenu: React.FC = () => {
   const { setGameState, prevState, playerName, playerAvatar } = useGameStore();
   const { caughtPokemon, trainerId, badges, money } = usePlayerStore();
-  const { setPeerOpponent, peerOpponent } = useBattleStore();
+  const { setPeerOpponent, peerOpponent, mpResult, setMpResult } = useBattleStore();
 
   const [myPeerId, setMyPeerId] = useState<string>('...');
   const [targetId, setTargetId] = useState('');
@@ -28,40 +28,82 @@ export const MultiplayerMenu: React.FC = () => {
   // Track who is calling us so we can reply
   const [requestingPeerId, setRequestingPeerId] = useState<string | null>(null);
 
+  // Latest "waiting for a reply" flag for the message handler, which is bound once on mount
+  const waitingRef = useRef(false);
+  const waitTimerRef = useRef<number | null>(null);
+
+  const setWaiting = (waiting: boolean) => {
+      waitingRef.current = waiting;
+      setIsWaitingForResponse(waiting);
+      if (waitTimerRef.current !== null) {
+          clearTimeout(waitTimerRef.current);
+          waitTimerRef.current = null;
+      }
+      if (waiting) {
+          // The other player may be busy or away: do not wait forever
+          waitTimerRef.current = window.setTimeout(() => {
+              waitTimerRef.current = null;
+              waitingRef.current = false;
+              setIsWaitingForResponse(false);
+              showToast("No reply. Try again when your friend is on the link screen.", "warning");
+          }, 20000);
+      }
+  };
+
   const onBack = () => {
       audioService.playSfx('click');
+      setWaiting(false);
       multiplayer.cleanup();
       peerService.disconnect();
       setPeerOpponent(null);
-      setGameState(prevState || GameState.MENU_MAIN);
+      setMpResult(null);
+      setGameState(multiplayer.getMenuReturnState());
   };
 
   useEffect(() => {
     // Only init if not already connected/ready to avoid ID reset on minor re-renders (though this component shouldn't re-render much)
     // Actually, we want to ensure listeners are bound to THIS component instance's state for the modals.
     
+    // Remember the screen link play was opened from. Coming back from a link battle or
+    // trade must not overwrite it, or BACK would lead into a finished battle or trade.
+    const cameFrom = prevState;
+    if (![GameState.MULTIPLAYER_BATTLE, GameState.MULTIPLAYER_TRADE, GameState.MENU_MULTIPLAYER, GameState.BATTLE_COMBAT].includes(cameFrom)) {
+        multiplayer.setMenuReturnState(cameFrom || GameState.MENU_MAIN);
+    }
+
     peerService.init(
       (id) => setMyPeerId(id),
       (s, m) => { 
           setStatus(s); 
+          if (s !== 'CONNECTED') {
+              // Any prompt or pending request belongs to a link that is gone
+              setWaiting(false);
+              setIsChallengeReceived(false);
+              setIsTradeReceived(false);
+          }
           if (s === 'ERROR' && m) showToast(m, 'error');
       },
       (data: PeerMessage, senderId: string) => {
          console.log("Received:", data.type, "from", senderId);
          
-         if (data.type === 'CHALLENGE_REQUEST') {
-             audioService.playSfx('start');
-             setRequestingPeerId(senderId); 
-             setIsChallengeReceived(true);
-         } else if (data.type === 'CHALLENGE_RESPONSE') {
-             setIsWaitingForResponse(false);
+         // Requests only make sense while this player is on the link menu
+         const onMenu = useGameStore.getState().gameState === GameState.MENU_MULTIPLAYER;
+
+         if (data.type === 'CHALLENGE_REQUEST' || data.type === 'TRADE_REQUEST') {
+             if (!onMenu) return; // busy in a battle or trade; the sender's request times out
+             // Both players asked at the same moment: the one with the larger ID keeps
+             // their own request, the other answers it. Otherwise two battles could start.
+             if (waitingRef.current && peerService.myId > senderId) return;
+             setWaiting(false);
              multiplayer.handleIncomingMessage(data, senderId);
-         } else if (data.type === 'TRADE_REQUEST') {
              audioService.playSfx('start');
              setRequestingPeerId(senderId);
-             setIsTradeReceived(true);
-         } else if (data.type === 'TRADE_RESPONSE') {
-             setIsWaitingForResponse(false);
+             if (data.type === 'CHALLENGE_REQUEST') setIsChallengeReceived(true);
+             else setIsTradeReceived(true);
+         } else if (data.type === 'CHALLENGE_RESPONSE' || data.type === 'TRADE_RESPONSE') {
+             // A reply only counts if we are still waiting for one
+             if (!waitingRef.current) return;
+             setWaiting(false);
              multiplayer.handleIncomingMessage(data, senderId);
          } else {
              // Pass to global handler (Battle/Trade logic)
@@ -118,14 +160,14 @@ export const MultiplayerMenu: React.FC = () => {
           return;
       }
       audioService.playSfx('click');
-      setIsWaitingForResponse(true);
+      setWaiting(true);
       multiplayer.sendChallenge();
   };
 
   const handleTradeClick = () => {
       if (!peerService.isConnected()) return;
       audioService.playSfx('click');
-      setIsWaitingForResponse(true);
+      setWaiting(true);
       multiplayer.sendTradeRequest();
   };
 
@@ -187,6 +229,34 @@ export const MultiplayerMenu: React.FC = () => {
                         <button onClick={() => respondToChallenge(false)} className="flex-1 py-3 bg-slate-600 hover:bg-slate-500 rounded font-bold text-white border-b-4 border-slate-800 active:border-b-0 active:translate-y-1 transition-all">DECLINE</button>
                         <button onClick={() => respondToChallenge(true)} className="flex-1 py-3 bg-green-600 hover:bg-green-500 rounded font-bold text-white border-b-4 border-green-800 active:border-b-0 active:translate-y-1 transition-all">ACCEPT</button>
                     </div>
+                </div>
+            </div>
+        )}
+
+        {/* Modal: Link battle result */}
+        {mpResult && (
+            <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm">
+                <div className={`bg-slate-800 border-4 rounded-xl p-6 max-w-sm w-full text-center shadow-2xl ${mpResult.outcome.startsWith('WIN') ? 'border-yellow-500' : 'border-slate-500'}`}>
+                    {mpResult.outcome === 'DISCONNECTED'
+                        ? <WifiOff size={48} className="mx-auto text-slate-400 mb-4" />
+                        : <Trophy size={48} className={`mx-auto mb-4 ${mpResult.outcome.startsWith('WIN') ? 'text-yellow-400' : 'text-slate-500'}`} />}
+                    <h3 className="text-2xl font-pixel text-white mb-2">
+                        {mpResult.outcome === 'DISCONNECTED' ? 'LINK LOST' : mpResult.outcome.startsWith('WIN') ? 'YOU WON!' : 'YOU LOST'}
+                    </h3>
+                    <p className="text-slate-300 mb-4 text-sm">
+                        {mpResult.outcome === 'WIN' && `You beat ${mpResult.opponentName}.`}
+                        {mpResult.outcome === 'LOSE' && `${mpResult.opponentName} won this one.`}
+                        {mpResult.outcome === 'WIN_FORFEIT' && `${mpResult.opponentName} left the battle.`}
+                        {mpResult.outcome === 'LOSE_FORFEIT' && 'You left the battle.'}
+                        {mpResult.outcome === 'DISCONNECTED' && 'The connection dropped, so the battle was ended.'}
+                    </p>
+                    {mpResult.answered > 0 && (
+                        <p className="text-slate-400 mb-4 text-sm">
+                            You answered <span className="text-white font-bold">{mpResult.correct}</span> of <span className="text-white font-bold">{mpResult.answered}</span> questions correctly.
+                        </p>
+                    )}
+                    <p className="text-slate-500 mb-4 text-xs">Your Pokemon's health is back to what it was before the battle.</p>
+                    <button onClick={() => { audioService.playSfx('click'); setMpResult(null); }} className="w-full py-3 bg-blue-600 hover:bg-blue-500 rounded font-bold text-white border-b-4 border-blue-800 active:border-b-0 active:translate-y-1 transition-all">OK</button>
                 </div>
             </div>
         )}
@@ -329,7 +399,8 @@ export const MultiplayerMenu: React.FC = () => {
                                     <input 
                                         type="text" 
                                         value={targetId}
-                                        onChange={(e) => setTargetId(e.target.value)}
+                                        onChange={(e) => setTargetId(e.target.value.trim())}
+                                        onKeyDown={(e) => { if (e.key === 'Enter') handleConnect(); }}
                                         placeholder="paste-id-here"
                                         className="w-full bg-transparent text-white focus:outline-none font-mono text-lg"
                                     />

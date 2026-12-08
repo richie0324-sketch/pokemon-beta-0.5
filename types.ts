@@ -366,6 +366,7 @@ export type PeerMessageType =
     | 'BATTLE_MOVE'      // { type: 'ATTACK' | 'MISS' | 'SWITCH', damage?: number, turnNumber: number, switchId?: string }
     | 'TURN_END'         // { turnNumber: number }
     | 'BATTLE_WIN'       // I won (you lost)
+    | 'BATTLE_END'       // { reason: 'FAINTED' | 'FORFEIT' } sent by the side that lost or left; the receiver wins
     // TRADE MESSAGES
     | 'TRADE_REQUEST'    // Ask to trade
     | 'TRADE_RESPONSE'   // Accept/Decline request

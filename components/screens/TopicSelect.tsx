@@ -2,8 +2,14 @@
 import React from 'react';
 import { MathTopic } from '../../types';
 import { logic } from '../../hooks/useGameLogic';
+import { usePracticeUiStore } from '../../store/usePracticeUiStore';
+import { PracticeStorage } from '../../services/practice/practiceStorage';
 
-export const TopicSelect: React.FC = () => (
+export const TopicSelect: React.FC = () => {
+  // Re-render when the practice hub closes so the line below shows the current choice
+  usePracticeUiStore(state => state.isOpen);
+
+  return (
   <div className="min-h-screen bg-slate-800 flex flex-col items-center justify-center p-4">
       <h2 className="text-xl md:text-4xl font-pixel text-white mb-8 md:mb-12 text-center drop-shadow-lg">CHOOSE YOUR REGION</h2>
       
@@ -64,5 +70,14 @@ export const TopicSelect: React.FC = () => (
               </div>
           </button>
       </div>
+
+      {/* Which questions battles use is a separate choice from the region */}
+      <button
+          onClick={() => usePracticeUiStore.getState().open()}
+          className="mt-6 md:mt-8 text-center text-slate-300 text-xs md:text-sm font-mono underline underline-offset-4 hover:text-white"
+      >
+          Battle questions: {PracticeStorage.getSettings().mode === 'basics' ? 'Basic skills (times tables, decimals, fractions)' : 'Chapter questions'} · change
+      </button>
   </div>
-);
+  );
+};
